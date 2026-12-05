@@ -54,7 +54,7 @@
       body.ingame #status { display: none; }
       #hogview { display: flex; justify-content: center; margin: 0.3rem 0; }
       #hogview[hidden] { display: none; }
-      #hogcanvas { width: min(100%, 540px); aspect-ratio: 320 / 216; background: #0d0b1e; border: 1px solid var(--hw-border); border-radius: 10px; image-rendering: auto; }
+      #hogcanvas { width: min(100%, 540px); aspect-ratio: 320 / 216; background: #0d0b1e; border: 1px solid var(--hw-border); border-radius: 10px; image-rendering: auto; touch-action: none; }
       @media (orientation: landscape) { #hogview { position: fixed; right: 8px; top: 8px; z-index: 5; pointer-events: none; opacity: 0.9; } #hogcanvas { width: 34vw; } }
       #weaponsBtn { font-size: 1.2rem; }
       #weaponspanel { position: fixed; inset: 0; background: rgba(16,16,34,0.97); display: none; flex-direction: column; padding: 8px; z-index: 10; }
@@ -632,6 +632,26 @@
         if (!hogViewOn) hideHogView();
       };
       syncViewBtn();
+
+      // Dragging the close-up pans the view: the same relative cursor deltas the
+      // pointer pad streams, inverted so the world under the finger follows it.
+      // The window shows 640 frame pixels across the canvas and one cursor unit
+      // is 1.5 frame pixels at the stream's zoom, so the drag rate follows the
+      // picture one to one.
+      let dragLast = null;
+      hogCanvas.addEventListener("pointerdown", (e) => {
+        dragLast = { x: e.clientX, y: e.clientY };
+        try { hogCanvas.setPointerCapture(e.pointerId); } catch {}
+      });
+      hogCanvas.addEventListener("pointermove", (e) => {
+        if (!dragLast) return;
+        const dx = e.clientX - dragLast.x, dy = e.clientY - dragLast.y;
+        dragLast = { x: e.clientX, y: e.clientY };
+        if (!dx && !dy) return;
+        const units = 640 / hogCanvas.getBoundingClientRect().width / 1.5;
+        send({ type: "cursor", x: Math.round(-dx * units), y: Math.round(-dy * units) });
+      });
+      for (const t of ["pointerup", "pointercancel"]) hogCanvas.addEventListener(t, () => { dragLast = null; });
 
       function setControlsEnabled(enabled) {
         padBtns.forEach((b) => (b.disabled = !enabled));

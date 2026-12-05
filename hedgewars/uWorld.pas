@@ -1948,14 +1948,25 @@ var PrevSentPointTime: LongWord = 0;
 
 procedure PartyRecentreCursor;
 begin
-    // party mode: centre the virtual cursor on the camera and sync the
-    // motion-detector baseline in the same step. MoveCamera drops FollowGear
-    // whenever the cursor moved since prevPoint, so a recentre without the
-    // sync would read as movement and the camera would never pan over to the
-    // next hedgehog at the start of a turn.
+    // party mode: put the camera and the virtual cursor back on the active
+    // hedgehog (a weapon was selected or the turn changed after the player
+    // free-looked around the map). MoveCamera drops FollowGear whenever the
+    // cursor moved since prevPoint, so a recentre without the sync would read
+    // as movement and the camera would never pan over to the next hedgehog
+    // at the start of a turn.
+    partyFreeLook:= false;
+    if (CurrentHedgehog <> nil) and (CurrentHedgehog^.Gear <> nil) then
+        begin
+        FollowGear:= CurrentHedgehog^.Gear;
+        // put the camera on the hog at once: a weapon was selected or the turn
+        // changed, and the player should not wait for the camera to drift back
+        WorldDx:= -hwRound(CurrentHedgehog^.Gear^.X);
+        WorldDy:= (cScreenHeight div 2) - hwRound(CurrentHedgehog^.Gear^.Y)
+        end;
     CursorPoint.X:= 0;
     CursorPoint.Y:= cScreenHeight div 2;
-    prevPoint:= CursorPoint
+    prevPoint:= CursorPoint;
+    CameraBounds()
 end;
 
 procedure MoveCamera;
@@ -1970,8 +1981,18 @@ z:= round(200/zoom);
 // a stream has nobody to steer the camera: whenever nothing else holds it (a shot in flight, a cursor in use
 // for a target) it goes back to following the active hedgehog, instead of staying wherever a cursor delta
 // or the end of a shot left it
+// party free look is the exception: the player is steering the camera with the cursor, so it stays where
+// they put it until the hog itself moves, jumps, aims or attacks again
+if isPartyMode and partyFreeLook and (CurrentHedgehog <> nil) and (CurrentHedgehog^.Gear <> nil)
+   and (((CurrentHedgehog^.Gear^.State and (gstMoving or gstAttacking)) <> 0)
+     or ((CurrentHedgehog^.Gear^.Message and (gmLeft or gmRight or gmUp or gmDown or gmLJump or gmHJump)) <> 0)) then
+    begin
+    partyFreeLook:= false;
+    FollowGear:= CurrentHedgehog^.Gear   // the player is on the move again: back to the hog
+    end;
 if (cStreamVideoPort <> 0) and autoCameraOn and (FollowGear = nil) and (not isCursorVisible) and (not bShowAmmoMenu)
-   and (not PlacingHogs) and (CurrentHedgehog <> nil) and (CurrentHedgehog^.Gear <> nil) and (not CurrentHedgehog^.Unplaced) then
+   and (not PlacingHogs) and (CurrentHedgehog <> nil) and (CurrentHedgehog^.Gear <> nil) and (not CurrentHedgehog^.Unplaced)
+   and (not partyFreeLook) then
     FollowGear:= CurrentHedgehog^.Gear;
 inbtwnTrgtAttks := ((GameFlags and gfInfAttack) <> 0) and (CurrentHedgehog <> nil) and ((CurrentHedgehog^.Gear = nil) or (CurrentHedgehog^.Gear <> FollowGear)) and ((Ammoz[CurrentHedgehog^.CurAmmoType].Ammo.Propz and ammoprop_NeedTarget) <> 0);
 if autoCameraOn and (not PlacingHogs) and (FollowGear <> nil) and (not isCursorVisible) and (not bShowAmmoMenu) and (not fastUntilLag) and (not inbtwnTrgtAttks) then

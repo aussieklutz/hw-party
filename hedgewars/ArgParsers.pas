@@ -123,7 +123,7 @@ begin
     WriteLn(stdout, '  --stream-video-port <port>: Send every frame as raw BGRA to this local tcp port');
     WriteLn(stdout, '  --stream-audio-port <port>: Send the mixed audio as raw s16le to this local tcp port');
     WriteLn(stdout, '  --hidden: Do not show the game window');
-    WriteLn(stdout, '  --stream-hint-port <port>: Send the screen position of the active hedgehog and of its target, as five little endian 32 bit integers (flags, hog x, hog y, target x, target y), to this local tcp port');
+    WriteLn(stdout, '  --stream-hint-port <port>: Send the screen position of the active hedgehog, of its target and of any gear the camera follows, as seven little endian 32 bit integers (flags: 1 hedgehog, 2 cursor, 4 followed gear, 8 hog moving; hog x, hog y, cursor x, cursor y, gear x, gear y), to this local tcp port');
     GameType:= gmtSyntaxHelp;
     helpCommandUsed:= true;
 end;

@@ -773,11 +773,13 @@ begin
         end
 end;
 
-// Where the active hedgehog and its target are on the screen, in the pixels of the frame that is being
-// sent (top row first): five little endian 32 bit integers, flags (1 hedgehog, 2 cursor in use), hog x, hog y,
-// cursor x, cursor y. About 20 a second. A consumer that stops reading only costs this socket.
+// Where the active hedgehog, its target and anything the camera follows are on the screen, in the pixels
+// of the frame that is being sent (top row first): seven little endian 32 bit integers, flags (1 hedgehog,
+// 2 cursor in use or the player is free-looking with it, 4 a followed gear other than the hog, such as a
+// projectile in flight, 8 the hog is moving/jumping/aiming), hog x, hog y, cursor x, cursor y, followed gear
+// x, followed gear y. About 20 a second. A consumer that stops reading only costs this socket.
 procedure SendHint;
-var rec: array[0..4] of LongInt;
+var rec: array[0..6] of LongInt;
     k: Double;
 begin
     if hintSock = nil then
@@ -792,16 +794,28 @@ begin
     if (CurrentHedgehog <> nil) and (CurrentHedgehog^.Gear <> nil) then
         begin
         rec[0]:= 1;
+        if ((CurrentHedgehog^.Gear^.State and (gstMoving or gstAttacking)) <> 0)
+           or ((CurrentHedgehog^.Gear^.Message and (gmLeft or gmRight or gmUp or gmDown or gmLJump or gmHJump)) <> 0) then
+            rec[0]:= rec[0] or 8;
         rec[1]:= round(cScreenWidth / 2 + (hwRound(CurrentHedgehog^.Gear^.X) + WorldDx) * k);
         rec[2]:= round(cScreenHeight / 2 + (hwRound(CurrentHedgehog^.Gear^.Y) + WorldDy - cScreenHeight / 2) * k)
         end;
-    // the cursor, while a weapon that is aimed with it is selected: CursorPoint is in the units the camera uses
-    // (x from the middle of the screen, y counted up from the bottom), one unit being k pixels
-    if isCursorVisible then
+    // the cursor, while a weapon that is aimed with it is selected or the player is free-looking with it:
+    // CursorPoint is in the units the camera uses (x from the middle of the screen, y counted up from the
+    // bottom), one unit being k pixels
+    if isCursorVisible or partyFreeLook then
         begin
         rec[0]:= rec[0] or 2;
         rec[3]:= round(cScreenWidth / 2 + CursorPoint.X * k);
         rec[4]:= round(cScreenHeight / 2 + (cScreenHeight / 2 - CursorPoint.Y) * k)
+        end;
+    // whatever the camera follows that is not the hog: a projectile in flight, mostly
+    if (FollowGear <> nil) and ((CurrentHedgehog = nil) or (CurrentHedgehog^.Gear = nil)
+       or (FollowGear <> CurrentHedgehog^.Gear)) then
+        begin
+        rec[0]:= rec[0] or 4;
+        rec[5]:= round(cScreenWidth / 2 + (hwRound(FollowGear^.X) + WorldDx) * k);
+        rec[6]:= round(cScreenHeight / 2 + (hwRound(FollowGear^.Y) + WorldDy - cScreenHeight / 2) * k)
         end;
     if SDLNet_TCP_Send(hintSock, @rec, SizeOf(rec)) < SizeOf(rec) then
         begin
@@ -812,10 +826,16 @@ end;
 
 procedure TapFrame;
 begin
-    if (cStreamVideoPort = 0) or tapFailed then
+    if tapFailed then
         exit;
-
+    if (cStreamVideoPort = 0) and (cStreamHintPort = 0) then
+        exit;
     Connect;
+    if cStreamVideoPort = 0 then
+        begin
+        SendHint;   // a hint-only tap: a close-up consumer that wants no frames
+        exit
+        end;
     if videoSock = nil then
         begin
         tapFailed:= true;

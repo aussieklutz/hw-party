@@ -351,15 +351,20 @@ export async function compositeStart({ outUrl = FEED, overlayGameUrl, overlaySla
     return Buffer.from(o.buffer);
   }
 
-  // where the engine says the active hog (and its target, when it has one) is on screen: 20 bytes, five LE int32
+  // where the engine says the active hog (and its target, and whatever the camera follows) is on screen:
+  // 28 bytes, seven LE int32
   let hint = null;
   const hintSrv = HINT_ON ? net.createServer((s) => {
     let held = Buffer.alloc(0);
     s.on("data", (c) => {
       held = held.length ? Buffer.concat([held, c]) : c;
-      while (held.length >= 20) {
-        hint = { flags: held.readInt32LE(0), hx: held.readInt32LE(4), hy: held.readInt32LE(8), tx: held.readInt32LE(12), ty: held.readInt32LE(16), at: performance.now() };
-        held = held.subarray(20);
+      while (held.length >= 28) {
+        hint = {
+          flags: held.readInt32LE(0), hx: held.readInt32LE(4), hy: held.readInt32LE(8),
+          tx: held.readInt32LE(12), ty: held.readInt32LE(16),
+          fx: held.readInt32LE(20), fy: held.readInt32LE(24), at: performance.now(),
+        };
+        held = held.subarray(28);
       }
     });
     s.on("close", () => { hint = null; });
@@ -511,12 +516,19 @@ export async function compositeStart({ outUrl = FEED, overlayGameUrl, overlaySla
   return {
     stats: snapshot,
     // the newest complete engine frame (NV12, valid until the next one is received) for the hog close-up
-    // where to look: the target when the hog has one (a cursor in use), else the hog; null when unknown or stale
+    // where to look, in priority order the hog view itself resolves: a followed gear other than the hog
+    // (a projectile in flight), else the cursor (a targeting weapon or the player free-looking with it),
+    // else the hog; hogMoving says the hog is moving/jumping/aiming, so the window can snap to it.
+    // null when unknown or stale
     latestHint: () => {
       if (!hint || performance.now() - hint.at > 500) return null;
-      if (hint.flags & 2) return { x: hint.tx, y: hint.ty, target: true };
-      if (hint.flags & 1) return { x: hint.hx, y: hint.hy, target: false };
-      return null;
+      return {
+        x: (hint.flags & 2) ? hint.tx : (hint.flags & 1) ? hint.hx : 0,
+        y: (hint.flags & 2) ? hint.ty : (hint.flags & 1) ? hint.hy : 0,
+        target: (hint.flags & 2) !== 0,
+        hogMoving: (hint.flags & 8) !== 0,
+        focus: (hint.flags & 4) ? { x: hint.fx, y: hint.fy } : null,
+      };
     },
     latestFrame: () => (engV && haveGame && latest ? { buf: latest, at: latestAt } : null),
     get ffmpegPid() { return ffProc?.pid ?? 0; },

@@ -40,7 +40,7 @@ implementation
 uses uConsts, uVariables, uFloat, uAmmos, uSound, uCaptions,
     uCommands, uLocale, uUtils, uStats, uIO, uScript,
     uGearsList, uCollisions, uRandom, uStore, uTeams,
-    uGearsUtils, uVisualGearsList, uChat, uRust, uLandUtils;
+    uGearsUtils, uVisualGearsList, uChat, uRust, uLandUtils, uWorld;
 
 var GHStepTicks: LongWord = 0;
 
@@ -168,7 +168,12 @@ with Hedgehog^ do
 HHGear^.State:= newState;
 
 if s then
-    ApplyAmmoChanges(HHGear^.Hedgehog^)
+    begin
+    ApplyAmmoChanges(HHGear^.Hedgehog^);
+    // party mode: selecting a weapon puts the camera and cursor back on the hog
+    if isPartyMode then
+        PartyRecentreCursor
+    end
 end;
 
 procedure HHSetTimer(Gear: PGear);
@@ -1372,7 +1377,13 @@ if (CurAmmoGear = nil)
 or ((Ammoz[CurAmmoGear^.AmmoType].Ammo.Propz and ammoprop_AltAttack) <> 0)  then
     begin
     if ((HHGear^.Message and gmSlot) <> 0) then
-        if ChangeAmmo(HHGear) then ApplyAmmoChanges(Hedgehog^);
+        if ChangeAmmo(HHGear) then
+            begin
+            ApplyAmmoChanges(Hedgehog^);
+            // party mode: cycling weapons with the slot keys recentres too
+            if isPartyMode then
+                PartyRecentreCursor
+            end;
 
     if ((HHGear^.Message and gmWeapon) <> 0) then
         HHSetWeapon(HHGear);

@@ -13,7 +13,7 @@ procedure handlePositionUpdate(x, y: LongInt);
 
 implementation
 
-uses SDLh, uVariables, uTypes;
+uses SDLh, uVariables, uTypes, uConsts;
 
 procedure init;
 begin
@@ -54,6 +54,18 @@ procedure handlePositionUpdate(x, y: LongInt);
 begin
     CursorPoint.X:= CursorPoint.X + x;
     CursorPoint.Y:= CursorPoint.Y - y;
+    // party mode: while the hog is idle and no targeting weapon or shot holds
+    // the camera, a cursor delta steers the whole camera (free look). It ends
+    // when the hog moves, jumps, aims or attacks, a weapon is selected or the
+    // turn changes - MoveCamera re-attaches the camera to the hog then.
+    if isPartyMode and ((x <> 0) or (y <> 0)) and (not isCursorVisible)
+       and (not bShowAmmoMenu) and (not PlacingHogs)
+       and (CurrentHedgehog <> nil) and (CurrentHedgehog^.Gear <> nil)
+       and ((CurrentHedgehog^.Gear^.State and gstHHDriven) <> 0)
+       and ((CurrentHedgehog^.Gear^.State and (gstMoving or gstAttacking or gstAttacked)) = 0)
+       and ((CurrentHedgehog^.Gear^.Message and (gmLeft or gmRight or gmUp or gmDown or gmLJump or gmHJump)) = 0)
+       and ((FollowGear = nil) or (FollowGear = CurrentHedgehog^.Gear)) then
+        partyFreeLook:= true
 end;
 
 end.

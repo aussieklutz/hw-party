@@ -5,6 +5,7 @@
 //   * frames for a player who does not hold the turn are dropped by the room
 //   * the turn moving on takes the picture away from the first player and gives it to the next
 //   * the page's Close-up toggle turns it off (and keeps it off)
+//   * dragging the close-up streams cursor deltas to the host, to pan the view
 //
 //   node tests/hogview-e2e.mjs      (worker on BASE, default http://127.0.0.1:8794)   env: BASE CHROME FFMPEG_BIN
 import { spawn, spawnSync } from "node:child_process";
@@ -73,8 +74,16 @@ try {
   const room = (await res.json()).room;
   const hostCookie = res.headers.get("set-cookie").split(";")[0];
   const sids = [];
+  let aliceCursorMsgs = 0;
   host = new WebSocket(`${WS}/api/rooms/${room}/ws`, { headers: { cookie: hostCookie } });
-  host.on("message", (d, bin) => { if (bin) return; try { const m = JSON.parse(d.toString()); if (m.type === "joined" && m.sid && !sids.includes(m.sid)) sids.push(m.sid); } catch {} });
+  host.on("message", (d, bin) => {
+    if (bin) return;
+    try {
+      const m = JSON.parse(d.toString());
+      if (m.type === "joined" && m.sid && !sids.includes(m.sid)) sids.push(m.sid);
+      if (m.type === "cursor") aliceCursorMsgs++;
+    } catch {}
+  });
   await new Promise((r) => host.on("open", r));
 
   // bob: a plain WebSocket phone; he must never receive a binary frame
@@ -143,6 +152,19 @@ try {
   await pump(aliceSid, RED);
   await until("back on", viewShown, 3000);
   check("the toggle turns it back on", true);
+
+  // dragging the close-up pans the view: the page streams cursor deltas
+  const cv = await chrome.eval(`(()=>{const b=document.getElementById("hogcanvas").getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2}})()`);
+  const from = aliceCursorMsgs;
+  await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cv.x, y: cv.y, button: "none" });
+  await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: cv.x, y: cv.y, button: "left", clickCount: 1 });
+  for (let i = 1; i <= 5; i++) {
+    await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cv.x - i * 10, y: cv.y - i * 5, button: "left" });
+    await sleep(40);
+  }
+  await chrome.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: cv.x - 50, y: cv.y - 25, button: "left", clickCount: 1 });
+  await sleep(250);
+  check("dragging the close-up streams cursor deltas", aliceCursorMsgs > from, `${aliceCursorMsgs - from} cursor messages for the drag`);
 } catch (e) {
   check("hogview-e2e completed", false, e.message);
   try { console.log("--- page: " + (await chrome.eval(`document.body.innerText.split("\\n").join(" | ")`)).slice(0, 400)); } catch {}

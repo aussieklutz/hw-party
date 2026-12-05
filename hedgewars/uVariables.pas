@@ -95,6 +95,7 @@ var
     autoCameraOn    : boolean;
     isPartyMode     : boolean;
     isPartyTeams    : boolean; // party submode: per-hog seat control
+    partyFreeLook   : boolean; // party mode: the player is steering the camera with the cursor
 
     CheckSum        : LongWord;
     CampaignVariable: shortstring;
@@ -3031,6 +3032,7 @@ begin
     autoCameraOn    := true;
     isPartyMode     := false;
     isPartyTeams    := false;
+    partyFreeLook   := false;
     cSeed           := '';
     cIsSoundEnabled := false;
     cVolumeDelta    := 0;
