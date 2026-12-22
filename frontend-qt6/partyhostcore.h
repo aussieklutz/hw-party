@@ -21,7 +21,7 @@
 // (a phone registered, a phone left, the engine announced a turn, ...) and
 // applies what it says (tell this phone where it sits, send the engine this
 // command, show these roster lines). That keeps the rules testable on their own
-// (party/dev/host-core-test.cpp plays whole games through it) and identical to
+// (tests/party_host_core_test.cpp plays whole games through it) and identical to
 // the stream host agent's (stream-host/agent/host-agent.mjs).
 //
 //  - the lobby (PartyLayout): everyone in at once, seated per the mode's rules

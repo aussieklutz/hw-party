@@ -1,0 +1,18 @@
+.git
+**/node_modules
+**/.wrangler
+
+# local configuration and secrets, see .gitignore
+**/.env
+**/.env.local
+**/.dev.vars
+**/wrangler.local.toml
+
+# local build output and recordings
+build
+rust/**/target
+tools/winbuild/out
+tools/winbuild/*.zip
+stream-host/recordings
+**/.testshots
+*.bundle
